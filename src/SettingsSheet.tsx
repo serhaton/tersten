@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
-import type { Lang } from './i18n';
+import { fill, type Lang } from './i18n';
 import { useSettings } from './settings';
 import { shotState } from './shot';
 import { Text, font, ink } from './ui';
@@ -16,6 +17,9 @@ const LANGS: { id: Lang; label: string }[] = [
   { id: 'tr', label: '🇹🇷  Türkçe' },
   { id: 'en', label: '🇬🇧  English' },
 ];
+
+/** The app version from app.json, shown small at the bottom of the sheet. */
+const VERSION = Constants.expoConfig?.version;
 
 /** Gear button that opens the settings sheet. */
 export default function SettingsButton({ accent }: { accent: string }) {
@@ -82,6 +86,8 @@ function SettingsSheet({ open, onClose, accent }: { open: boolean; onClose: () =
           <Pressable onPress={onClose} style={[styles.done, { backgroundColor: accent }]} accessibilityRole="button">
             <Text style={styles.doneText}>{t.done}</Text>
           </Pressable>
+
+          {VERSION && <Text style={styles.version}>{fill(t.version, { p: VERSION })}</Text>}
         </Pressable>
       </Pressable>
     </Modal>
@@ -107,5 +113,6 @@ const styles = StyleSheet.create({
   link: { alignSelf: 'flex-start', paddingVertical: 4 },
   linkText: { fontFamily: font.bold, fontSize: 16, lineHeight: 24, textDecorationLine: 'underline' },
   done: { borderRadius: 16, paddingVertical: 10, alignItems: 'center', marginTop: 6 },
+  version: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: '#5A6690', textAlign: 'center' },
   doneText: { fontFamily: font.black, fontSize: 18, lineHeight: 26, color: '#fff' },
 });

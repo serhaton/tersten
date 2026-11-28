@@ -110,6 +110,17 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   const [micReady, setMicReady] = useState(mode !== 'intro');
   const [micDenied, setMicDenied] = useState(false);
   const [namesOpen, setNamesOpen] = useState(false);
+  /**
+   * A take is being stopped and turned into sound files, or a sound that started by itself is
+   * still playing. The recorder is not armed meanwhile: arming switches the microphone on, and
+   * when that landed on the start of the playback it silenced it (the copy sometimes did not
+   * play by itself after player 2's take).
+   */
+  const [processing, setProcessing] = useState(false);
+  const [autoPlaying, setAutoPlaying] = useState(false);
+  /** Goes up with every sound started, so a late check can tell whether it is still the current one. */
+  const playToken = useRef(0);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The sound to play when the current one ends: the original is followed by the copy. */
   const chain = useRef<keyof Sounds | null>(null);
   const chainTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,6 +174,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     else getRecordingPermissionsAsync().then(async p => { if (p.granted && await setUpRecording()) setMicReady(true); }).catch(() => {});
     return () => {
       if (chainTimer.current) clearTimeout(chainTimer.current);
+      if (autoTimer.current) clearTimeout(autoTimer.current);
       setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
       deleteFiles([...Object.values(soundsRef.current), silence.current, armed.current?.uri ?? null]);
     };
@@ -208,11 +220,25 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     if (!uri) return;
     if (chainTimer.current) clearTimeout(chainTimer.current);
     chain.current = then;
+    playToken.current += 1;
     player.pause();
     setPlaying(key);
     player.replace({ uri });
     player.setPlaybackRate(key === 'origRev' && slow ? SLOW_RATE : 1);
     player.play();
+  }
+  /**
+   * For sounds that start without a tap. If half a second later the sound is neither playing nor
+   * at its end, something stopped it, and it is started once more from the beginning.
+   */
+  function autoPlay(key: keyof Sounds, uri: string | null, then: keyof Sounds | null = null) {
+    playUri(key, uri, then);
+    const token = playToken.current;
+    setTimeout(() => {
+      const ended = player.duration > 0 && player.currentTime >= player.duration - 0.1;
+      if (playToken.current !== token || player.playing || ended) return;
+      playUri(key, uri, then);
+    }, 500);
   }
   /** The original, then the copy flipped back. */
   const playBoth = () => { if (!recording) playUri('orig', soundsRef.current.orig, 'imit'); };
@@ -221,11 +247,11 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     if (!status.didJustFinish || !chain.current) return;
     const next = chain.current;
     chain.current = null;
-    chainTimer.current = setTimeout(() => playUri(next, soundsRef.current[next]), 400);
+    chainTimer.current = setTimeout(() => autoPlay(next, soundsRef.current[next]), 400);
     // Only when a sound ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.didJustFinish]);
-  const play = (key: keyof Sounds) => { if (!recording) playUri(key, sounds[key]); };
+  const play = (key: keyof Sounds) => { if (!recording) { setAutoPlaying(false); playUri(key, sounds[key]); } };
 
   /** Runs on touch-down. The screen switches to "recording" at once; the mic follows within a moment. */
   async function startRecord(slot: Slot) {
@@ -233,6 +259,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     busy.current = true;
     setError(null);
     setMicDenied(false);
+    setAutoPlaying(false);
     if (!micReady) {
       // The try-out's first tap only asks for the microphone; arming follows, and the next tap records.
       const ok = await setUpRecording();
@@ -275,6 +302,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     const slot = recording;
     if (busy.current || !slot) return;
     busy.current = true;
+    setProcessing(true);
     setRecording(null);
     let uri: string | null = null;
     try {
@@ -294,7 +322,12 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
         setSounds({ orig, origRev, imit: null });
         setPhase('play');
         // The try-out goes straight to its point: your own voice, backwards.
-        if (mode === 'intro') playUri('origRev', origRev);
+        if (mode === 'intro') {
+          setAutoPlaying(true);
+          autoPlay('origRev', origRev);
+          // Armed again once the sound is over (a tap on Listen or Record ends the wait sooner).
+          autoTimer.current = setTimeout(() => setAutoPlaying(false), (pcm.length / sr) * 1000 + 300);
+        }
       } else {
         const imit = await saveWav('imit', reversed(pcm), sr);
         deleteFiles([soundsRef.current.imit]);
@@ -302,10 +335,10 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
         if (mode !== 'duo') {
           // Nobody has to guess: the original and the copy play one after the other.
           if (mode === 'solo') ads.roundFinished();
-          playUri('orig', soundsRef.current.orig, 'imit');
+          autoPlay('orig', soundsRef.current.orig, 'imit');
         } else {
           // Straight to the fun part: player 2 hears their copy flipped back.
-          playUri('imit', imit);
+          autoPlay('imit', imit);
         }
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -314,6 +347,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     } finally {
       deleteFiles([uri]);
       busy.current = false;
+      setProcessing(false);
     }
   }
 
@@ -354,7 +388,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     setPhase('result');
     ads.roundFinished();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    playUri('orig', sounds.orig, 'imit');
+    autoPlay('orig', sounds.orig, 'imit');
   }
 
   /** Player 1 says the word in odd rounds; the other one copies and guesses. */
@@ -412,7 +446,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
 
   // Keep the recorder armed while a record button is on screen, and let go of it otherwise:
   // an ad or a trip to the background can take the audio session away.
-  const shouldArm = !preset && (step === 'say' || step === 'p2') && micReady && !recording && !ads.showing && appActive;
+  const shouldArm = !preset && (step === 'say' || step === 'p2') && micReady && !recording && !processing && !autoPlaying && !ads.showing && appActive;
   useEffect(() => {
     wantArmed.current = shouldArm;
     if (shouldArm) arm();
