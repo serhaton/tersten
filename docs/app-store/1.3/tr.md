@@ -7,7 +7,7 @@ Açıklama da 1.2'deki gibidir, yalnızca maç artık altı tur olmak zorunda de
 ## Bu sürümdeki yenilikler (en fazla 4000)
 
 ```
-Yılbaşı geldi! 🎄
+Yılbaşı geldi!
 
 • Yılbaşı konusu yenilendi: Milli Piyango, tombala, geri sayım, havai fişek ve daha fazlası
 • Yılbaşına kadar uygulama Yılbaşı konusuyla açılır

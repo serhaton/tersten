@@ -26,7 +26,7 @@ def shots(lang):
     tr = lang == 'tr'
     game = lambda concept, mode='duo', **preset: {'screen': 'game', 'concept': concept, 'mode': mode, 'preset': preset}
     return [
-        ('01-home', {'screen': 'home', 'concept': 'karisik'}),
+        ('01-home', {'screen': 'home', 'concept': 'noel'}),
         ('02-player1', game('noel', word='Kardan adam' if tr else 'Snowman')),
         ('03-player2', game('hayvanlar', orig=True)),
         ('04-answer', game('futbol', orig=True, imit=True, phase='result', word='Arda Güler' if tr else 'Lionel Messi')),

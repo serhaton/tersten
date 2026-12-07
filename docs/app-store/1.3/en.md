@@ -7,7 +7,7 @@ The description stays as in 1.2 too, except that a game is no longer always six 
 ## What's New in This Version (max 4000)
 
 ```
-Happy holidays! 🎄
+Happy holidays!
 
 • More Christmas and New Year words: countdown, fireworks, mistletoe and more
 • Until New Year, the app opens on the Christmas theme
