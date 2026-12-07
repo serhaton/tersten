@@ -50,10 +50,19 @@ export const CONCEPTS: Concept[] = [
     emoji: '🎄',
     colors: ['#0B3B3C', '#0F5B4F', '#C2182B'],
     accent: '#C2182B',
-    stickers: ['🎄', '🎅', '🎁', '⛄', '❄️', '🦌', '🔔', '🧦'],
+    stickers: ['🎄', '🎅', '🎁', '⛄', '❄️', '🦌', '🔔', '🎉'],
     words: {
-      tr: ['Noel Baba', 'Ren geyiği', 'Kardan adam', 'Çam ağacı', 'Hediye', 'Kızak', 'Elf', 'Baca', 'Çorap', 'Kar tanesi', 'Baston şeker', 'Zencefilli kurabiye', 'Çıngırak', 'Kuzey Kutbu', 'Kartopu'],
-      en: ['Santa Claus', 'Reindeer', 'Snowman', 'Christmas tree', 'Present', 'Sleigh', 'Elf', 'Chimney', 'Stocking', 'Snowflake', 'Candy cane', 'Gingerbread', 'Jingle bells', 'North Pole', 'Snowball'],
+      // New Year's Eve the way it is spent in Turkey, with the Christmas images everyone knows.
+      tr: [
+        'Noel Baba', 'Ren geyiği', 'Kardan adam', 'Çam ağacı', 'Hediye', 'Kızak', 'Kar tanesi', 'Kartopu',
+        'Mutlu yıllar', 'Geri sayım', 'Havai fişek', 'Milli Piyango', 'Büyük ikramiye', 'Tombala', 'Konfeti',
+        'Mandalina', 'Kestane', 'Hindi dolması', 'Yılbaşı ağacı', 'Yeni yıl',
+      ],
+      en: [
+        'Santa Claus', 'Reindeer', 'Snowman', 'Christmas tree', 'Present', 'Sleigh', 'Elf', 'Chimney', 'Stocking', 'Snowflake',
+        'Candy cane', 'Gingerbread', 'Jingle bells', 'North Pole', 'Snowball', 'Mistletoe',
+        'Happy New Year', 'Countdown', 'Fireworks', 'Confetti', 'Midnight', 'Resolution',
+      ],
     },
   },
   {

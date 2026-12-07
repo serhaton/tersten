@@ -10,6 +10,7 @@ import { SettingsProvider, useSettings } from './src/settings';
 import { AdsProvider } from './src/ads';
 import { CONCEPTS, MIX, type Concept } from './src/concepts';
 import { SHOTS, loadShot, type Shot } from './src/shot';
+import { startConcept } from './src/season';
 
 // Keep the splash up until the fonts are in, so there's no blank frame in between.
 SplashScreen.preventAutoHideAsync();
@@ -38,7 +39,7 @@ export default function App() {
 
 function Screens() {
   const { introSeen, setIntroSeen } = useSettings();
-  const [concept, setConcept] = useState<Concept>(MIX);
+  const [concept, setConcept] = useState<Concept>(startConcept);
   const [mode, setMode] = useState<'duo' | 'solo' | null>(null);
   /** Kept here, so the names survive a trip back to the home screen. */
   const [names, setNames] = useState<Names>(['', '']);

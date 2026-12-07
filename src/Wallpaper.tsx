@@ -9,6 +9,8 @@ type Props = {
   colors: [string, string, string];
   stickers: string[];
   theme?: ConceptId | 'picker';
+  /** Home screen: leaves out decor that sits where the title is, such as the Christmas star. */
+  home?: boolean;
 };
 
 /** A small seeded random, so every concept always gets the same wallpaper. */
@@ -19,21 +21,21 @@ function rng(seed: number) {
   };
 }
 
-export default function Wallpaper({ colors, stickers, theme = 'picker' }: Props) {
+export default function Wallpaper({ colors, stickers, theme = 'picker', home }: Props) {
   const { width: w, height: h, onLayout } = useSize();
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={onLayout}>
       <LinearGradient colors={colors} style={StyleSheet.absoluteFill} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} />
       <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
-        <Decor theme={theme} w={w} h={h} />
+        <Decor theme={theme} w={w} h={h} home={home} />
       </Svg>
       <Stickers stickers={stickers} w={w} h={h} seed={theme.length * 977 + stickers.length} />
     </View>
   );
 }
 
-function Decor({ theme, w, h }: { theme: Props['theme']; w: number; h: number }) {
+function Decor({ theme, w, h, home }: { theme: Props['theme']; w: number; h: number; home?: boolean }) {
   const rand = rng(42);
   switch (theme) {
     case 'futbol': {
@@ -55,7 +57,7 @@ function Decor({ theme, w, h }: { theme: Props['theme']; w: number; h: number })
       );
     }
     case 'noel': {
-      // Falling snow, a big star, and snowy hills with pine trees.
+      // Falling snow, a big star, and snowy hills with pine trees. The star sits under the score row of the game.
       const snow = Array.from({ length: 70 }, () => [rand() * w, rand() * h * 0.85, rand() * 2.6 + 1]);
       const tree = (x: number, y: number, s: number) => (
         <G key={`${x}`} fill="#0A2F2B" opacity={0.85}>
@@ -68,14 +70,18 @@ function Decor({ theme, w, h }: { theme: Props['theme']; w: number; h: number })
       return (
         <G>
           {snow.map(([x, y, r], i) => <Circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity={0.75} />)}
-          <Circle cx={w * 0.13} cy={h * 0.235} r={w * 0.1} fill="#fff" opacity={0.08} />
-          <Polygon
-            points={Array.from({ length: 10 }, (_, i) => {
-              const a = (Math.PI / 5) * i - Math.PI / 2, r = (i % 2 ? 0.023 : 0.05) * w;
-              return `${w * 0.13 + Math.cos(a) * r},${h * 0.235 + Math.sin(a) * r}`;
-            }).join(' ')}
-            fill="#FFD76A" opacity={0.95}
-          />
+          {!home && (
+            <G>
+              <Circle cx={w * 0.13} cy={h * 0.235} r={w * 0.1} fill="#fff" opacity={0.08} />
+              <Polygon
+                points={Array.from({ length: 10 }, (_, i) => {
+                  const a = (Math.PI / 5) * i - Math.PI / 2, r = (i % 2 ? 0.023 : 0.05) * w;
+                  return `${w * 0.13 + Math.cos(a) * r},${h * 0.235 + Math.sin(a) * r}`;
+                }).join(' ')}
+                fill="#FFD76A" opacity={0.95}
+              />
+            </G>
+          )}
           {tree(w * 0.14, h * 0.84, w * 0.07)}
           {tree(w * 0.86, h * 0.83, w * 0.085)}
           {tree(w * 0.67, h * 0.86, w * 0.05)}

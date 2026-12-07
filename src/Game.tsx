@@ -65,8 +65,6 @@ export type Mode = 'duo' | 'solo' | 'intro';
 type Step = 'say' | 'p2' | 'guess' | 'result' | 'score';
 const DOTS: Record<Mode, Step[]> = { duo: ['say', 'p2', 'guess'], solo: ['say', 'p2'], intro: ['say', 'p2'] };
 
-/** Rounds in a match. Even, so both players guess the same number of times. */
-const ROUNDS = 6;
 /** Playback speed of the backwards sound with "Slow" on. */
 const SLOW_RATE = 0.65;
 
@@ -83,7 +81,8 @@ type Props = {
 export default function Game({ mode, concept, names, setNames, onExit, preset }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height, onLayout } = useSize();
-  const { t, lang } = useSettings();
+  /** `rounds` is the length of a match; it can change in Settings in the middle of one. */
+  const { t, lang, rounds } = useSettings();
   const ads = useAds();
   /** "Anything" has no suggestions: player 1 picks the word and may type it. */
   const free = concept.words[lang].length === 0;
@@ -386,7 +385,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   function reveal() {
     if (!sounds.orig) return;
     setPhase('result');
-    ads.roundFinished();
+    ads.roundFinished(Math.max(rounds - round, 0));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     autoPlay('orig', sounds.orig, 'imit');
   }
@@ -401,8 +400,8 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     if (correct) setScores(sc => (guesser === 0 ? [sc[0] + 1, sc[1]] : [sc[0], sc[1] + 1]));
     setLastCorrect(correct);
     setPhase('score');
-    // The score screen is quiet: nothing is playing or recording.
-    roundPlayed();
+    // The score screen is quiet: nothing is playing or recording. A due full-screen ad comes up right here.
+    roundPlayed(!ads.showIfDue());
     Haptics.notificationAsync(correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
   }
 
@@ -421,14 +420,25 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
   }
 
+  /**
+   * "Restart round". Once the copy has been heard flipped back, the round has been played in all but
+   * name, so it counts towards the full-screen ads (not the score): otherwise restarting instead of
+   * revealing would skip every ad. No match position is passed, so restarting the last round over
+   * and over cannot hold an ad back either.
+   */
+  function restartRound() {
+    if (step === 'guess') { ads.roundFinished(); ads.showIfDue(); }
+    clearRound();
+  }
+
   /** The next round; after the last one a new match starts. */
   function nextRound() {
-    ads.beforeNextRound();
+    ads.showIfDue();
     clearRound();
     // Solo rounds count when the player moves on; on their result screen the sounds are still playing.
     if (mode === 'solo') roundPlayed();
     if (mode !== 'duo') return;
-    if (round >= ROUNDS) { setRound(1); setScores([0, 0]); }
+    if (round >= rounds) { setRound(1); setScores([0, 0]); }
     else setRound(round + 1);
   }
 
@@ -463,7 +473,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
 
   /** Leaving in the middle of a round asks first; a round nobody has recorded for, or a finished one, does not. */
   function exit() {
-    const leave = () => { sfx.whoosh(); if (mode !== 'intro') ads.beforeNextRound(); onExit(); };
+    const leave = () => { sfx.whoosh(); if (mode !== 'intro') ads.showIfDue(); onExit(); };
     const midRound = mode !== 'intro' && (!!recording || step === 'p2' || step === 'guess' || (mode === 'duo' && step === 'result'));
     if (!midRound) { leave(); return; }
     Alert.alert(t.exitTitle, t.exitText, [
@@ -509,7 +519,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   const k = wide ? Math.min(Math.max(room / need, 1), 1.5) : 1;
   const tall = wide ? room >= need : height >= 800;
   const dot = DOTS[mode].indexOf(step);
-  const final = round >= ROUNDS;
+  const final = round >= rounds;
   const size = (tall ? 156 : 128) * k;
   const styles = useMemo(() => makeStyles(k), [k]);
 
@@ -534,7 +544,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
           <View style={styles.topRight}>
             {/* Only mid-round: before it there is nothing to restart, after it the main button moves on. */}
             {mode !== 'intro' && (step === 'p2' || step === 'guess') && (
-              <Pressable onPress={clearRound} style={styles.chip} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.restartRound}>
+              <Pressable onPress={restartRound} style={styles.chip} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.restartRound}>
                 <Text style={styles.chipText} numberOfLines={1}>{t.restartRound}</Text>
               </Pressable>
             )}
@@ -547,7 +557,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
           <Pressable onPress={() => setNamesOpen(true)} style={styles.scores} accessibilityRole="button" accessibilityLabel={t.names}>
             <ScoreChip styles={styles} label={name(0)} score={scores[0]} on={who === 0} />
             <View style={styles.roundTag}>
-              <Text style={styles.roundText} numberOfLines={1}>{fill(t.roundOf, { a: round, b: ROUNDS })}</Text>
+              <Text style={styles.roundText} numberOfLines={1}>{fill(t.roundOf, { a: round, b: Math.max(round, rounds) })}</Text>
             </View>
             <ScoreChip styles={styles} label={name(1)} score={scores[1]} on={who === 1} />
           </Pressable>
