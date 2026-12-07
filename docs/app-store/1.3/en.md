@@ -1,8 +1,10 @@
 # App Store metadata – English (U.S.) – version 1.3
 
 1.3 is the holiday release: a holiday icon, the Christmas theme picked when the app opens in season, new Christmas and New Year words, an optional reminder on December 31, and a choice of 1 to 9 rounds per game (3 by default).
-Name, subtitle, screenshots and URLs stay as in `docs/app-store/1.2/en.md`, keywords as in `docs/app-store/1.2.1/en.md`.
+Name and subtitle stay as in `docs/app-store/1.2/en.md`, keywords as in `docs/app-store/1.2.1/en.md`.
 The description stays as in 1.2 too, except that a game is no longer always six rounds: "Six-round games", "Play six rounds" and "after six rounds" should become "Games with a score", "Play a game" and "at the end of the game" (lines 26, 40, 55 and 74 of the 1.2 file). The six languages in `docs/app-store/1.2.1/new-languages.md` say "six rounds" as well.
+
+URLs move to the 1.3 pages: https://serhaton.com/tersten/1.3/en/index.html, support.html, privacy.html (the other store languages use the English pages). Screenshots: `store-screenshots/1.3`.
 
 ## What's New in This Version (max 4000)
 
@@ -67,6 +69,6 @@ Microphone use, Google AdMob with Google's consent form (UMP) as the only third-
 DEVICES
 Universal, iOS/iPadOS 16.4 or later.
 
-Privacy policy: https://serhaton.com/tersten/1.2/en/privacy.html
-Support: https://serhaton.com/tersten/1.2/en/support.html
+Privacy policy: https://serhaton.com/tersten/1.3/en/privacy.html
+Support: https://serhaton.com/tersten/1.3/en/support.html
 ```

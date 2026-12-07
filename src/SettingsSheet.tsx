@@ -9,8 +9,8 @@ import { shotState } from './shot';
 import { Text, font, ink } from './ui';
 
 const PRIVACY_URL: Record<Lang, string> = {
-  tr: 'https://serhaton.com/tersten/1.2/tr/privacy.html',
-  en: 'https://serhaton.com/tersten/1.2/en/privacy.html',
+  tr: 'https://serhaton.com/tersten/1.3/tr/privacy.html',
+  en: 'https://serhaton.com/tersten/1.3/en/privacy.html',
 };
 
 const LANGS: { id: Lang; label: string }[] = [

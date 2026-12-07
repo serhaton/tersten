@@ -1,8 +1,10 @@
 # App Store bilgileri – Türkçe – sürüm 1.3
 
 1.3 yılbaşı sürümü: yılbaşı ikonu, sezonda açılışta Yılbaşı konusu, yenilenmiş yılbaşı kelimeleri, isteğe bağlı 31 Aralık hatırlatması ve seçilebilir tur sayısı (1–9, varsayılan 3).
-Ad, alt başlık, ekran görüntüleri ve adresler `docs/app-store/1.2/tr.md`, anahtar kelimeler `docs/app-store/1.2.1/tr.md` dosyasındaki gibi kalır.
+Ad ve alt başlık `docs/app-store/1.2/tr.md`, anahtar kelimeler `docs/app-store/1.2.1/tr.md` dosyasındaki gibi kalır.
 Açıklama da 1.2'deki gibidir, yalnızca maç artık altı tur olmak zorunda değil: açıklamadaki "altı turluk maç" ve "altı turun sonunda" ifadeleri "skorlu maç" ve "maçın sonunda" olarak değişmeli (1.2 dosyasında 26, 40, 55 ve 74. satırlar).
+
+Adresler 1.3 sayfalarına geçti: https://serhaton.com/tersten/1.3/tr/index.html, support.html, privacy.html. Ekran görüntüleri `store-screenshots/1.3`.
 
 ## Bu sürümdeki yenilikler (en fazla 4000)
 
