@@ -20,6 +20,7 @@ import NamesSheet, { type Names } from './NamesSheet';
 import type { Concept } from './concepts';
 import { fill } from './i18n';
 import { roundPlayed } from './review';
+import { type AnalyticsEvents, type TakePart, track } from './analytics';
 import type { Preset } from './shot';
 import { sfx } from './sfx';
 import { useSettings } from './settings';
@@ -31,6 +32,10 @@ type Slot = 'p1' | 'p2';
 /** orig: player 1 as recorded, origRev: reversed, imit: player 2's imitation flipped back. */
 type Sounds = { orig: string | null; origRev: string | null; imit: string | null };
 const EMPTY: Sounds = { orig: null, origRev: null, imit: null };
+
+const secondsSince = (t: number) => Math.round((Date.now() - t) / 1000);
+/** What happened in the round so far, for analytics. */
+const freshStats = () => ({ start: Date.now(), suggests: 0, retakes: 0, listens: 0, slow: false, ended: false });
 
 const C = { rec: '#FF3B6B', rev: '#7B4BFF', play: '#13B3A5', win: '#FF9F1C' };
 
@@ -141,6 +146,10 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   const wantArmed = useRef(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const soundsRef = useRef(sounds);
+  /** For analytics: when the game and the round started, and what happened in the round so far. */
+  const gameStart = useRef(0);
+  const stats = useRef({ start: 0, suggests: 0, retakes: 0, listens: 0, slow: false, ended: false });
+  const roundsDone = useRef(0);
   useEffect(() => { soundsRef.current = sounds; }, [sounds]);
 
   const recorder = useAudioRecorder(REC_OPTIONS);
@@ -168,6 +177,9 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
 
   useEffect(() => {
     if (preset) return;
+    gameStart.current = Date.now();
+    stats.current = freshStats();
+    track('game_start', { mode, theme: concept.id, rounds: mode === 'duo' ? rounds : 0 });
     if (mode !== 'intro') setUpRecording();
     // Opened again from Settings, the try-out already has the microphone: no need to ask twice.
     else getRecordingPermissionsAsync().then(async p => { if (p.granted && await setUpRecording()) setMicReady(true); }).catch(() => {});
@@ -250,7 +262,33 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     // Only when a sound ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.didJustFinish]);
-  const play = (key: keyof Sounds) => { if (!recording) { setAutoPlaying(false); playUri(key, sounds[key]); } };
+  const play = (key: keyof Sounds) => {
+    if (recording) return;
+    if (key === 'origRev') stats.current.listens += 1;
+    setAutoPlaying(false);
+    playUri(key, sounds[key]);
+  };
+
+  const part = (slot: Slot): TakePart => (slot === 'p1' ? 'word' : 'copy');
+  const takeError = (slot: Slot, reason: AnalyticsEvents['take_error']['reason']) => track('take_error', { mode, part: part(slot), reason });
+
+  /** Sends `round_end` once per round. */
+  function endRound(result: AnalyticsEvents['round_end']['result']) {
+    const s = stats.current;
+    if (s.ended || mode === 'intro') return;
+    s.ended = true;
+    roundsDone.current += 1;
+    const kind = !known ? 'none' : free ? 'typed' : 'suggested';
+    track('round_end', {
+      mode, theme: concept.id, round, result, word: kind,
+      suggests: s.suggests, retakes: s.retakes, listens: s.listens, slow: s.slow, seconds: secondsSince(s.start),
+    });
+  }
+
+  function finishIntro() {
+    track('intro_end', { result: 'done', step: 'result' });
+    onExit();
+  }
 
   /** Runs on touch-down. The screen switches to "recording" at once; the mic follows within a moment. */
   async function startRecord(slot: Slot) {
@@ -263,7 +301,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
       // The try-out's first tap only asks for the microphone; arming follows, and the next tap records.
       const ok = await setUpRecording();
       if (ok) setMicReady(true);
-      else { setError(t.errMic); setMicDenied(true); ready.current = null; }
+      else { setError(t.errMic); setMicDenied(true); ready.current = null; takeError(slot, 'mic_denied'); }
       busy.current = false;
       return;
     }
@@ -286,12 +324,13 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
       }
       // Not armed (first moments of the screen, or resuming failed): the slow way.
       const ok = await (ready.current ?? setUpRecording());
-      if (!ok) { setError(t.errMic); setMicDenied(true); setRecording(null); ready.current = null; return; }
+      if (!ok) { setError(t.errMic); setMicDenied(true); setRecording(null); ready.current = null; takeError(slot, 'mic_denied'); return; }
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
       setError(t.errStart);
       setRecording(null);
+      takeError(slot, 'start_failed');
     } finally {
       busy.current = false;
     }
@@ -312,8 +351,9 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
       const sr = wav.sampleRate;
       // Drop what the recorder picked up while it was being armed, before the tap.
       const take = wav.pcm.subarray(Math.min(wav.pcm.length, Math.round(skip.current * sr)));
-      if (take.length < sr * 0.25) { setError(t.errShort); return; }
+      if (take.length < sr * 0.25) { setError(t.errShort); takeError(slot, 'too_short'); return; }
       const pcm = trimSilence(take, sr);
+      track('take', { mode, part: part(slot), seconds: Math.round((pcm.length / sr) * 10) / 10 });
 
       if (slot === 'p1') {
         const [orig, origRev] = await Promise.all([saveWav('orig', pcm, sr), saveWav('rev', reversed(pcm), sr)]);
@@ -333,7 +373,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
         setSounds(s => ({ ...s, imit }));
         if (mode !== 'duo') {
           // Nobody has to guess: the original and the copy play one after the other.
-          if (mode === 'solo') ads.roundFinished();
+          if (mode === 'solo') { ads.roundFinished(); endRound('solo'); }
           autoPlay('orig', soundsRef.current.orig, 'imit');
         } else {
           // Straight to the fun part: player 2 hears their copy flipped back.
@@ -343,6 +383,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
       setError(t.errRead);
+      takeError(slot, 'read_failed');
     } finally {
       deleteFiles([uri]);
       busy.current = false;
@@ -352,6 +393,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
 
   function suggest() {
     tap();
+    stats.current.suggests += 1;
     const pool = concept.words[lang].filter(w => w !== word);
     setWord(pool[Math.floor(Math.random() * pool.length)]);
     setWordSeen(true);
@@ -367,6 +409,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   /** Back to step one with the same word, when the speaker wants another take. */
   function redoP1() {
     stopPlayback();
+    stats.current.retakes += 1;
     deleteFiles(Object.values(sounds));
     setSounds(EMPTY);
     setPhase('play');
@@ -376,6 +419,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   /** Back to listen-and-record, so the backwards sound can be heard again first. */
   function redoP2() {
     stopPlayback();
+    stats.current.retakes += 1;
     deleteFiles([sounds.imit]);
     setSounds(s => ({ ...s, imit: null }));
     setPhase('play');
@@ -398,10 +442,16 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
   function judge(correct: boolean) {
     stopPlayback();
     if (correct) setScores(sc => (guesser === 0 ? [sc[0] + 1, sc[1]] : [sc[0], sc[1] + 1]));
+    endRound(correct ? 'correct' : 'wrong');
+    if (round >= rounds) {
+      const sc: [number, number] = [scores[0] + (correct && guesser === 0 ? 1 : 0), scores[1] + (correct && guesser === 1 ? 1 : 0)];
+      const margin = Math.abs(sc[0] - sc[1]);
+      track('match_end', { rounds: round, result: margin ? 'win' : 'draw', margin, named: names.filter(n => n.trim()).length });
+    }
     setLastCorrect(correct);
     setPhase('score');
     // The score screen is quiet: nothing is playing or recording. A due full-screen ad comes up right here.
-    roundPlayed(!ads.showIfDue());
+    roundPlayed(!ads.showIfDue('score'));
     Haptics.notificationAsync(correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
   }
 
@@ -417,6 +467,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
     setShown(false);
     setPhase('play');
     setError(null);
+    stats.current = freshStats();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
   }
 
@@ -427,13 +478,14 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
    * and over cannot hold an ad back either.
    */
   function restartRound() {
-    if (step === 'guess') { ads.roundFinished(); ads.showIfDue(); }
+    if (step === 'guess') { ads.roundFinished(); ads.showIfDue('restart'); }
+    track('round_restart', { mode, step });
     clearRound();
   }
 
   /** The next round; after the last one a new match starts. */
   function nextRound() {
-    ads.showIfDue();
+    ads.showIfDue('next');
     clearRound();
     // Solo rounds count when the player moves on; on their result screen the sounds are still playing.
     if (mode === 'solo') roundPlayed();
@@ -473,8 +525,16 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
 
   /** Leaving in the middle of a round asks first; a round nobody has recorded for, or a finished one, does not. */
   function exit() {
-    const leave = () => { sfx.whoosh(); if (mode !== 'intro') ads.showIfDue(); onExit(); };
     const midRound = mode !== 'intro' && (!!recording || step === 'p2' || step === 'guess' || (mode === 'duo' && step === 'result'));
+    const leave = () => {
+      sfx.whoosh();
+      if (mode === 'intro') track('intro_end', { result: 'skipped', step });
+      else {
+        track('game_exit', { mode, theme: concept.id, rounds_done: roundsDone.current, mid_round: midRound, seconds: secondsSince(gameStart.current) });
+        ads.showIfDue('exit');
+      }
+      onExit();
+    };
     if (!midRound) { leave(); return; }
     Alert.alert(t.exitTitle, t.exitText, [
       { text: t.exitNo, style: 'cancel' },
@@ -583,7 +643,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
               {mode !== 'duo' ? (
                 <View style={styles.pair}>
                   <Button style={styles.flex} scale={k} outline label={t.tryAgain} color={accent} onPress={redoP2} />
-                  <Button style={styles.flex} scale={k} label={mode === 'intro' ? t.startGame : t.newWord} color={accent} onPress={mode === 'intro' ? onExit : nextRound} />
+                  <Button style={styles.flex} scale={k} label={mode === 'intro' ? t.startGame : t.newWord} color={accent} onPress={mode === 'intro' ? finishIntro : nextRound} />
                 </View>
               ) : (
                 <>
@@ -697,7 +757,7 @@ export default function Game({ mode, concept, names, setNames, onExit, preset }:
               ) : (
                 <>
                   {view === 'p2' && <>
-                    <Pill scale={k} label={`🐢 ${t.slow}`} color={accent} active={slow} onPress={() => setSlow(v => !v)} />
+                    <Pill scale={k} label={`🐢 ${t.slow}`} color={accent} active={slow} onPress={() => { if (!slow) stats.current.slow = true; setSlow(v => !v); }} />
                     <Pill scale={k} label={`↩️ ${t.p1Redo}`} color={accent} onPress={redoP1} />
                   </>}
                   {view === 'guess' && <>

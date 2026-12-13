@@ -11,10 +11,15 @@ import { AdsProvider } from './src/ads';
 import { CONCEPTS, MIX, type Concept } from './src/concepts';
 import { SHOTS, loadShot, type Shot } from './src/shot';
 import { startConcept } from './src/season';
+import { setUserProps, trackScreen } from './src/analytics';
+import { startAnalytics } from './src/analytics.firebase';
 
 // Keep the splash up until the fonts are in, so there's no blank frame in between.
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 300, fade: true });
+
+// Anonymous gameplay events go to Firebase Analytics (off in development builds).
+startAnalytics();
 
 export default function App() {
   const [fontsLoaded] = useFonts({ Baloo2_500Medium, Baloo2_700Bold, Baloo2_800ExtraBold });
@@ -38,7 +43,7 @@ export default function App() {
 }
 
 function Screens() {
-  const { introSeen, setIntroSeen } = useSettings();
+  const { introSeen, setIntroSeen, lang, sound, rounds } = useSettings();
   const [concept, setConcept] = useState<Concept>(startConcept);
   const [mode, setMode] = useState<'duo' | 'solo' | null>(null);
   /** Kept here, so the names survive a trip back to the home screen. */
@@ -46,6 +51,10 @@ function Screens() {
   /** Store screenshots: undefined while loading, null in a normal build. */
   const [shot, setShot] = useState<Shot | null | undefined>(SHOTS ? undefined : null);
   useEffect(() => { loadShot().then(setShot); }, []);
+
+  const screen = !introSeen ? 'intro' : mode ? `game_${mode}` : 'home';
+  useEffect(() => { trackScreen(screen); }, [screen]);
+  useEffect(() => { setUserProps({ app_lang: lang, sound: sound ? 'on' : 'off', rounds_pref: String(rounds) }); }, [lang, sound, rounds]);
 
   if (shot === undefined) return null;
   if (shot) {

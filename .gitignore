@@ -46,3 +46,6 @@ yarn-error.*
 
 # python
 __pycache__/
+
+# Firebase config (the repo is public; EAS still uploads it, see .easignore)
+/firebase/

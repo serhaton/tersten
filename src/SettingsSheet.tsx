@@ -6,11 +6,12 @@ import * as Haptics from 'expo-haptics';
 import { fill, type Lang } from './i18n';
 import { useSettings } from './settings';
 import { shotState } from './shot';
+import { track } from './analytics';
 import { Text, font, ink } from './ui';
 
 const PRIVACY_URL: Record<Lang, string> = {
-  tr: 'https://serhaton.com/tersten/1.3/tr/privacy.html',
-  en: 'https://serhaton.com/tersten/1.3/en/privacy.html',
+  tr: 'https://serhaton.com/tersten/1.3.1/tr/privacy.html',
+  en: 'https://serhaton.com/tersten/1.3.1/en/privacy.html',
 };
 
 const LANGS: { id: Lang; label: string }[] = [
@@ -52,7 +53,7 @@ function SettingsSheet({ open, onClose, accent }: { open: boolean; onClose: () =
             {LANGS.map(l => {
               const on = l.id === lang;
               return (
-                <Pressable key={l.id} onPress={() => { Haptics.selectionAsync(); setLang(l.id); }}
+                <Pressable key={l.id} onPress={() => { Haptics.selectionAsync(); setLang(l.id); if (!on) track('setting_change', { setting: 'language', choice: l.id }); }}
                   style={[styles.option, on && { backgroundColor: accent }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
                   <Text style={[styles.optionText, on && { color: '#fff' }]}>{l.label}</Text>
                 </Pressable>
@@ -65,12 +66,12 @@ function SettingsSheet({ open, onClose, accent }: { open: boolean; onClose: () =
               <Text style={styles.label}>{sound ? '🔊' : '🔇'} {t.sounds}</Text>
               <Text style={styles.rowSub}>{t.soundsSub}</Text>
             </View>
-            <Switch value={sound} onValueChange={v => { Haptics.selectionAsync(); setSound(v); }} trackColor={{ true: accent }} />
+            <Switch value={sound} onValueChange={v => { Haptics.selectionAsync(); setSound(v); track('setting_change', { setting: 'sound', choice: v ? 'on' : 'off' }); }} trackColor={{ true: accent }} />
           </View>
 
           {/* Not while the try-out itself is open. */}
           {introSeen && (
-            <Pressable onPress={() => { Haptics.selectionAsync(); onClose(); setIntroSeen(false); }} style={styles.row} accessibilityRole="button" accessibilityLabel={t.howTo}>
+            <Pressable onPress={() => { Haptics.selectionAsync(); onClose(); setIntroSeen(false); track('setting_change', { setting: 'howto', choice: 'open' }); }} style={styles.row} accessibilityRole="button" accessibilityLabel={t.howTo}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>❓ {t.howTo}</Text>
                 <Text style={styles.rowSub}>{t.howToSub}</Text>

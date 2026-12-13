@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as StoreReview from 'expo-store-review';
+import { roundsBucket, setUserProps, track } from './analytics';
 
 const KEY = 'tersten.roundsPlayed';
 /**
@@ -19,7 +20,9 @@ export async function roundPlayed(ask = true) {
   try {
     const n = (Number(await AsyncStorage.getItem(KEY)) || 0) + 1;
     await AsyncStorage.setItem(KEY, String(n));
+    setUserProps({ rounds_total: roundsBucket(n) });
     if (!ask || !ASK_AT.includes(n) || !(await StoreReview.isAvailableAsync())) return;
+    track('review_prompt', { count: n });
     setTimeout(() => { StoreReview.requestReview().catch(() => {}); }, DELAY);
   } catch {}
 }

@@ -10,6 +10,7 @@ import { themes } from './season';
 import { MAX_ROUNDS, MIN_ROUNDS, useSettings } from './settings';
 import { Button, Text, font, ink, useSize } from './ui';
 import { sfx } from './sfx';
+import { track } from './analytics';
 
 type Props = {
   /** The word theme that is picked; its wallpaper is the background. */
@@ -33,10 +34,13 @@ export default function Home({ concept, onConcept, onPlay }: Props) {
   useEffect(() => { reminderState().then(setRem); }, []);
   const onReminder = () => {
     Haptics.selectionAsync();
-    if (reminder === 'set') { cancelReminder().then(setRem); return; }
+    if (reminder === 'set') { cancelReminder().then(setRem); track('reminder', { action: 'cancel' }); return; }
     if (reminder === 'off') Linking.openSettings();
     // Asked again after a trip to Settings, too: the answer may have changed there.
-    setReminder(t).then(setRem);
+    setReminder(t).then(r => {
+      setRem(r);
+      if (r === 'set' || r === 'off') track('reminder', { action: r === 'set' ? 'set' : 'denied' });
+    });
   };
 
   return (
@@ -62,7 +66,7 @@ export default function Home({ concept, onConcept, onPlay }: Props) {
                   <Pressable
                     key={d}
                     disabled={off}
-                    onPress={() => { Haptics.selectionAsync(); setRounds(rounds + d); }}
+                    onPress={() => { Haptics.selectionAsync(); setRounds(rounds + d); track('rounds_change', { rounds: rounds + d }); }}
                     hitSlop={8}
                     style={[styles.step, { borderColor: accent }, off && styles.stepOff]}
                     accessibilityRole="button"
@@ -87,7 +91,7 @@ export default function Home({ concept, onConcept, onPlay }: Props) {
                 return (
                   <Pressable
                     key={c.id}
-                    onPress={() => { Haptics.selectionAsync(); sfx.tap(c.id, 0.5); onConcept(c); }}
+                    onPress={() => { Haptics.selectionAsync(); sfx.tap(c.id, 0.5); onConcept(c); if (!on) track('theme_select', { theme: c.id }); }}
                     style={[styles.chip, on && { backgroundColor: c.accent }]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}

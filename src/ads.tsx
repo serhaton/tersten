@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { isRunningInExpoGo } from 'expo';
+import { type AnalyticsEvents, track } from './analytics';
 
 // Your real AdMob ad unit IDs go here (AdMob console > Apps > Ad units).
 // Debug builds always use Google's test ads, so you never click your own real ads.
@@ -44,8 +45,9 @@ type AdsApi = {
   /**
    * Shows the full-screen ad when one is due and loaded, and says whether it did. Called the moment a
    * two-player round ends, and again before the next round in case the ad was not loaded by then.
+   * `from` names the moment, for analytics.
    */
-  showIfDue: () => boolean;
+  showIfDue: (from: AnalyticsEvents['ad_interstitial']['from']) => boolean;
 };
 
 const AdsContext = createContext<AdsApi>({ enabled: false, showing: false, roundFinished: () => {}, showIfDue: () => false });
@@ -94,10 +96,11 @@ export function AdsProvider({ children }: { children: ReactNode }) {
       const third = since.current >= ROUNDS_PER_INTERSTITIAL && left !== 1;
       if (matchEnd || third) { due.current = true; since.current = 0; }
     },
-    showIfDue: () => {
+    showIfDue: from => {
       if (!due.current || status !== 'loaded') return false;
       due.current = false;
       show();
+      track('ad_interstitial', { from });
       return true;
     },
   }), [ready, status, show]);
