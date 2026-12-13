@@ -36,13 +36,13 @@ Support: https://serhaton.com/tersten/1.3.1/en/support.html
 
 ## App Privacy (App Store Connect → App Privacy)
 
-Firebase Analytics adds the purpose **Analytics** to the data AdMob already declares, and possibly new types. For each row: add it if it is missing, and add **Analytics** to its purposes if it is already there. Keep AdMob's existing purposes.
+Firebase Analytics needs the purpose **Analytics** on four data types, not linked to the user, no tracking. Checked on 13 December 2026 with `asc web privacy pull`:
 
-| Category | Data type | Purpose to add | Linked to the user | Used for tracking |
-|---|---|---|---|---|
-| Location | Coarse Location | Analytics | No | No |
-| Identifiers | Device ID | Analytics | No | No |
-| Usage Data | Product Interaction | Analytics | No | No |
-| Diagnostics | Other Diagnostic Data | Analytics | No | No |
+| Data type | What Firebase sends | Status |
+|---|---|---|
+| Coarse Location | location derived from the IP address | **Analytics added for 1.3.1** (before, only Third-Party Advertising) |
+| Device ID | random app-instance ID | already had Analytics |
+| Product Interaction | gameplay events | already had Analytics |
+| Other Diagnostic Data | diagnostics | already had Analytics |
 
-Leave unchecked: Contact Info, User Content (including Audio Data: the recordings never leave the device), User ID, Precise Location, Purchases.
+No tracking: the app has no App Tracking Transparency prompt, so Firebase never sees the IDFA. After a change on the App Privacy page, press **Publish**.
